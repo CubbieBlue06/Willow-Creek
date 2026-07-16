@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Willow Creek Geocache Adventure</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #2c3e50;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            height: 600px;
+            background: #3498db; /* River blue */
+            border: 4px solid #2ecc71; /* Grassy banks */
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+        /* River Banks */
+        .bank-left, .bank-right {
+            position: absolute;
+            top: 0;
+            width: 30px;
+            height: 100%;
+            background: #2ecc71;
+            z-index: 10;
+        }
+        .bank-left { left: 0; border-right: 3px solid #27ae60; }
+        .bank-right { right: 0; border-left: 3px solid #27ae60; }
+
+        /* Shoreline Trees (Left bank decoration) */
+        .shore-tree {
+            position: absolute;
+            font-size: 24px;
+            left: 2px;
+            z-index: 11;
+        }
+
+        /* Player Boat */
+        #player {
+            position: absolute;
+            width: 30px;
+            height: 50px;
+            background: #e67e22; /* Canoe color */
+            border-radius: 15px 15px 5px 5px;
+            left: 185px;
+            bottom: 50px;
+            transition: left 0.05s, bottom 0.05s;
+            z-index: 12;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        #player::after {
+            content: '';
+            position: absolute;
+            top: 5px;
+            left: 13px;
+            width: 4px;
+            height: 15px;
+            background: #d35400;
+            border-radius: 2px;
+        }
+
+        /* Obstacles & Items */
+        .obstacle, .bonus-item {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 8;
+        }
+
+        /* Branch holding the bonus cache */
+        .branch-container {
+            position: absolute;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            z-index: 9;
+        }
+        .wood-branch {
+            height: 6px;
+            background: #8b5a2b; /* Brown branch */
+            border-radius: 0 3px 3px 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .bonus-cache {
+            font-size: 20px;
+            cursor: pointer;
+            animation: swing 2s ease-in-out infinite alternate;
+            transform-origin: top center;
+        }
+        @keyframes swing {
+            0% { transform: rotate(-10deg); }
+            100% { transform: rotate(10deg); }
+        }
+
+        /* The giant final Geocache */
+        #goal {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            background: #f1c40f;
+            border: 3px dashed #f39c12;
+            border-radius: 50%;
+            left: 160px;
+            top: -120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            z-index: 7;
+            box-shadow: 0 0 20px rgba(241, 196, 15, 0.8);
+        }
+
+        /* Whirlpool rotation */
+        .whirlpool {
+            animation: spin 1.5s linear infinite;
+        }
+        @keyframes spin {
+            100% { transform: rotate(-360deg); }
+        }
+
+        /* UI HUD elements */
+        #hud {
+            position: absolute;
+            top: 15px;
+            left: 40px;
+            right: 40px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 15;
+            font-family: monospace;
+            font-weight: bold;
+            font-size: 14px;
+            pointer-events: none;
+        }
+        .hud-panel {
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* Screens & Overlays */
+        #intro-screen, #win-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 20;
+        }
+        #win-screen {
+            display: none;
+            background: rgba(46, 204, 113, 0.95);
+        }
+        button.start-btn {
+            background: #2ecc71;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        button.start-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Mobile D-Pad Controls */
+        #controls {
+            display: grid;
+            grid-template-columns: repeat(3, 60px);
+            grid-template-rows: repeat(2, 60px);
+            gap: 10px;
+            margin-top: 15px;
+            justify-content: center;
+        }
+        .ctrl-btn {
+            background: #34495e;
+            color: white;
+            border: 2px solid #7f8c8d;
+            border-radius: 50%;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        .ctrl-btn:active {
+            background: #1abc9c;
+        }
+        #btn-up { grid-column: 2; }
+        #btn-left { grid-column: 1; grid-row: 2; }
+        #btn-down { grid-column: 2; grid-row: 2; }
+        #btn-right { grid-column: 3; grid-row: 2; }
+
+        /* Confetti canvas */
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 25;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="bank-left" id="bank-l"></div>
+        <div class="bank-right"></div>
+        
+        <div id="hud">
+            <div class="hud-panel">To Goal: <span id="dist-val">60</span>m</div>
+            <div class="hud-panel">Caches: ⭐<span id="score-val">0</span></div>
+        </div>
+
+        <div id="player"></div>
+        <div id="goal">🎁</div>
+
+        <div id="intro-screen">
+            <h2>🛶 Willow Creek Escape</h2>
+            <p style="font-size: 14px; line-height: 1.4; text-align: left; max-width: 280px; margin: 0 auto;">
+                1. Guide your boat down Willow Creek.<br>
+                2. Avoid obstacles (🪨, 🏊, 🐟) and swirling whirlpools (🌀).<br>
+                3. Collect bonus geocaches (💼) hanging off overhanging tree branches!<br>
+                4. Reach the final container at the end.
+            </p>
+            <button class="start-btn" onclick="startGame()">Launch Boat</button>
+        </div>
+
+        <div id="win-screen">
+            <h1 style="font-size: 28px; margin-bottom: 5px;">🎉 You made it! 🎉</h1>
+            <p style="font-size: 15px; margin-bottom: 15px;">Willow Creek successfully navigated!</p>
+            
+            <div style="background: white; color: #2c3e50; padding: 15px 20px; border-radius: 12px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.3); margin-bottom: 15px;">
+                <span style="font-size: 13px; color: #7f8c8d; display: block; margin-bottom: 5px;">FINAL COORDINATES:</span>
+                <span style="font-size: 21px; letter-spacing: 0.5px;">N42° 02.268<br>W88° 15.671</span>
+            </div>
+            
+            <div id="bonus-info" style="font-size: 14px; font-weight: bold; color: #f1c40f; margin-bottom: 10px;"></div>
+            <button class="start-btn" onclick="resetGame()" style="background: #34495e;">Play Again</button>
+        </div>
+
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <div id="controls">
+        <div class="ctrl-btn" id="btn-up">▲</div>
+        <div class="ctrl-btn" id="btn-left">◀</div>
+        <div class="ctrl-btn" id="btn-down">▼</div>
+        <div class="ctrl-btn" id="btn-right">▶</div>
+    </div>
+
+<script>
+    const container = document.getElementById('game-container');
+    const player = document.getElementById('player');
+    const goal = document.getElementById('goal');
+    const distanceMeter = document.getElementById('dist-val');
+    const scoreMeter = document.getElementById('score-val');
+    const introScreen = document.getElementById('intro-screen');
+    const winScreen = document.getElementById('win-screen');
+    const bonusInfo = document.getElementById('bonus-info');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Game Config
+    const CONTAINER_WIDTH = 400;
+    const CONTAINER_HEIGHT = 600;
+    const BANK_WIDTH = 30;
+    const MOVE_SPEED = 14;
+    const GOAL_DISTANCE = 60; // 60 meters
+
+    // Game Variables
+    let playerX = 185;
+    let playerY = 50;
+    let obstacles = [];
+    let decorativeTrees = [];
+    let branches = [];
+    let gameInterval;
+    let distanceRemaining = GOAL_DISTANCE;
+    let score = 0;
+    let isPlaying = false;
+    let reachedEnd = false;
+    let winTriggered = false;
+    let confettiActive = false;
+    let confettiParticles = [];
+    let cycleCounter = 0;
+
+    // Entity lists
+    const obstacleTypes = [
+        { char: '🪨', size: 28, type: 'rock' },     
+        { char: '🏊', size: 26, type: 'swimmer' },  
+        { char: '🐟', size: 24, type: 'fish' }      
+    ];
+
+    canvas.width = CONTAINER_WIDTH;
+    canvas.height = CONTAINER_HEIGHT;
+
+    // Player movements
+    function movePlayer(dir) {
+        if (!isPlaying || reachedEnd) return;
+        
+        switch(dir) {
+            case 'up':
+                if (playerY < CONTAINER_HEIGHT - 80) playerY += MOVE_SPEED;
+                break;
+            case 'down':
+                if (playerY > 20) playerY -= MOVE_SPEED;
+                break;
+            case 'left':
+                if (playerX > BANK_WIDTH + 5) playerX -= MOVE_SPEED;
+                break;
+            case 'right':
+                if (playerX < CONTAINER_WIDTH - BANK_WIDTH - 35) playerX += MOVE_SPEED;
+                break;
+        }
+        updatePlayerPosition();
+    }
+
+    function updatePlayerPosition() {
+        player.style.left = playerX + 'px';
+        player.style.bottom = playerY + 'px';
+    }
+
+    // Keyboard bindings
+    document.addEventListener('keydown', (e) => {
+        if (['ArrowUp','w','W'].includes(e.key)) movePlayer('up');
+        if (['ArrowDown','s','S'].includes(e.key)) movePlayer('down');
+        if (['ArrowLeft','a','A'].includes(e.key)) movePlayer('left');
+        if (['ArrowRight','d','D'].includes(e.key)) movePlayer('right');
+    });
+
+    // Handle Mobile D-pad holding
+    let touchInterval;
+    function handleButtonTouch(btnId, direction) {
+        const btn = document.getElementById(btnId);
+        const startMove = (e) => {
+            e.preventDefault();
+            movePlayer(direction);
+            clearInterval(touchInterval);
+            touchInterval = setInterval(() => movePlayer(direction), 75);
+        };
+        const stopMove = () => clearInterval(touchInterval);
+
+        btn.addEventListener('touchstart', startMove);
+        btn.addEventListener('touchend', stopMove);
+        btn.addEventListener('mousedown', startMove);
+        btn.addEventListener('mouseup', stopMove);
+        btn.addEventListener('mouseleave', stopMove);
+    }
+
+    handleButtonTouch('btn-up', 'up');
+    handleButtonTouch('btn-down', 'down');
+    handleButtonTouch('btn-left', 'left');
+    handleButtonTouch('btn-right', 'right');
+
+    function startGame() {
+        introScreen.style.display = 'none';
+        winScreen.style.display = 'none';
+        resetState();
+        isPlaying = true;
+        gameInterval = setInterval(updateGame, 1000/30);
+    }
+
+    function resetState() {
+        playerX = 185;
+        playerY = 50;
+        score = 0;
+        cycleCounter = 0;
+        distanceRemaining = GOAL_DISTANCE;
+        reachedEnd = false;
+        winTriggered = false;
+        confettiActive = false;
+        
+        updatePlayerPosition();
+        scoreMeter.textContent = score;
+        distanceMeter.textContent = distanceRemaining;
+        goal.style.top = '-120px';
+        
+        // Clean up DOM objects
+        obstacles.forEach(o => o.el.remove());
+        obstacles = [];
+        branches.forEach(b => b.el.remove());
+        branches = [];
+        decorativeTrees.forEach(t => t.remove());
+        decorativeTrees = [];
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function resetGame() {
+        clearInterval(gameInterval);
+        resetState();
+        introScreen.style.display = 'flex';
+    }
+
+    function gameOver() {
+        isPlaying = false;
+        clearInterval(gameInterval);
+        alert('💥 Crash! Avoid obstacles and whirlpools to navigate the creek.');
+        startGame();
+    }
+
+    // Generator logic
+    function spawnEnvironment() {
+        if (Math.random() < 0.08) {
+            const tree = document.createElement('div');
+            tree.className = 'shore-tree';
+            tree.innerText = '🌲';
+            tree.style.top = '-40px';
+            container.appendChild(tree);
+            decorativeTrees.push(tree);
+        }
+
+        if (distanceRemaining > 15 && Math.random() < 0.03 && branches.length === 0) {
+            const branchContainer = document.createElement('div');
+            branchContainer.className = 'branch-container';
+            branchContainer.style.left = '0px';
+            branchContainer.style.top = '-50px';
+
+            const wood = document.createElement('div');
+            wood.className = 'wood-branch';
+            
+            const reach = Math.floor(Math.random() * 60) + 70;
+            wood.style.width = reach + 'px';
+
+            const cache = document.createElement('div');
+            cache.className = 'bonus-cache';
+            cache.innerText = '💼';
+
+            branchContainer.appendChild(wood);
+            branchContainer.appendChild(cache);
+            container.appendChild(branchContainer);
+
+            branches.push({
+                el: branchContainer,
+                y: -50,
+                reach: reach,
+                collected: false
+            });
+        }
+
+        // --- ENFORCING UP TO A MAXIMUM OF 5 OBSTACLES AT ONCE ---
+        if (obstacles.length < 5 && distanceRemaining > 5) {
+            const spawnChance = Math.random();
+            
+            if (spawnChance < 0.04) { 
+                // Spawn standard obstacle (rocks, fish, swimmers)
+                const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
+                const el = document.createElement('div');
+                el.className = 'obstacle';
+                el.innerText = type.char;
+                el.style.fontSize = type.size + 'px';
+
+                const minX = BANK_WIDTH + 15;
+                const maxX = CONTAINER_WIDTH - BANK_WIDTH - 45;
+                const x = Math.floor(Math.random() * (maxX - minX + 1) + minX);
+
+                el.style.left = x + 'px';
+                el.style.top = '-40px';
+                container.appendChild(el);
+
+                obstacles.push({
+                    el: el,
+                    x: x,
+                    y: -40,
+                    size: type.size,
+                    speed: Math.floor(Math.random() * 2) + 3,
+                    type: type.type
+                });
+            } else if (spawnChance < 0.05) { // Extra rare whirlpool check
+                // Spawn whirlpool
+                const el = document.createElement('div');
+                el.className = 'obstacle whirlpool';
+                el.innerText = '🌀';
+                el.style.fontSize = '34px';
+                
+                const x = Math.floor(Math.random() * 120) + 110;
+                el.style.left = x + 'px';
+                el.style.top = '-50px';
+                container.appendChild(el);
+
+                obstacles.push({
+                    el: el,
+                    x: x,
+                    y: -50,
+                    size: 30,
+                    speed: 3,
+                    type: 'whirlpool',
+                    driftDirection: Math.random() > 0.5 ? 1.5 : -1.5
+                });
+            }
+        }
+    }
+
+    function updateGame() {
+        if (!isPlaying) return;
+
+        cycleCounter++;
+        if (cycleCounter >= 20 && distanceRemaining > 0) {
+            distanceRemaining--;
+            distanceMeter.textContent = distanceRemaining;
+            cycleCounter = 0;
+        }
+
+        spawnEnvironment();
+
+        for (let i = decorativeTrees.length - 1; i >= 0; i--) {
+            let tree = decorativeTrees[i];
+            let topY = parseInt(tree.style.top || -40) + 4;
+            tree.style.top = topY + 'px';
+            if (topY > CONTAINER_HEIGHT) {
+                tree.remove();
+                decorativeTrees.splice(i, 1);
+            }
+        }
+
+        for (let i = branches.length - 1; i >= 0; i--) {
+            let b = branches[i];
+            b.y += 4;
+            b.el.style.top = b.y + 'px';
+
+            if (!b.collected) {
+                const cacheX = b.reach;
+                const cacheY = b.y;
+                const pX = playerX + 15;
+                const pY = CONTAINER_HEIGHT - playerY - 25;
+
+                const distance = Math.sqrt(Math.pow(pX - cacheX, 2) + Math.pow(pY - cacheY, 2));
+                if (distance < 30) {
+                    b.collected = true;
+                    score++;
+                    scoreMeter.textContent = score;
+                    b.el.querySelector('.bonus-cache').innerText = '⭐';
+                    setTimeout(() => {
+                        b.el.querySelector('.bonus-cache').style.visibility = 'hidden';
+                    }, 500);
+                }
+            }
+
+            if (b.y > CONTAINER_HEIGHT) {
+                b.el.remove();
+                branches.splice(i, 1);
+            }
+        }
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            let obs = obstacles[i];
+            obs.y += obs.speed;
+            
+            if (obs.type === 'whirlpool') {
+                obs.x += obs.driftDirection;
+                if (obs.x < BANK_WIDTH || obs.x > CONTAINER_WIDTH - BANK_WIDTH - 40) {
+                    obs.driftDirection *= -1;
+                }
+            }
+
+            obs.el.style.top = obs.y + 'px';
+            obs.el.style.left = obs.x + 'px';
+
+            const pX = playerX;
+            const pY = CONTAINER_HEIGHT - playerY - 50;
+
+            if (
+                pX < obs.x + obs.size - 4 &&
+                pX + 30 > obs.x + 4 &&
+                pY < obs.y + obs.size - 4 &&
+                pY + 50 > obs.y + 4
+            ) {
+                gameOver();
+                return;
+            }
+
+            if (obs.y > CONTAINER_HEIGHT) {
+                obs.el.remove();
+                obstacles.splice(i, 1);
+            }
+        }
+
+        if (distanceRemaining === 0 && obstacles.length === 0 && !reachedEnd) {
+            reachedEnd = true;
+        }
+
+        if (reachedEnd) {
+            let goalTop = parseInt(goal.style.top || -120);
+            if (goalTop < 200) {
+                goalTop += 4;
+                goal.style.top = goalTop + 'px';
+            } else {
+                if (!winTriggered) {
+                    winTriggered = true;
+                    triggerWin();
+                }
+            }
+        }
+
+        if (confettiActive) {
+            drawConfetti();
+        }
+    }
+
+    function triggerWin() {
+        isPlaying = false;
+        clearInterval(gameInterval);
+        
+        bonusInfo.textContent = `Bonus Caches Collected: ${score}`;
+        winScreen.style.display = 'flex';
+        initConfetti();
+        confettiActive = true;
+        animateConfetti();
+
+        setTimeout(() => {
+            alert("You made it! The final coordinates are: N42° 02.268 W88° 15.671");
+        }, 300);
+    }
+
+    // --- Simple Confetti Engine ---
+    function initConfetti() {
+        confettiParticles = [];
+        for (let i = 0; i < 150; i++) {
+            confettiParticles.push({
+                x: Math.random() * CONTAINER_WIDTH,
+                y: Math.random() * -CONTAINER_HEIGHT,
+                r: Math.random() * 6 + 4,
+                d: Math.random() * CONTAINER_HEIGHT,
+                color: `rgba(${Math.floor(Math.random()*255)}, ${Math.floor(Math.random()*255)}, ${Math.floor(Math.random()*255)}, 1)`,
+                tilt: Math.random() * 10 - 5,
+                tiltAngleIncremental: Math.random() * 0.07 + 0.02,
+                tiltAngle: 0
+            });
+        }
+    }
+
+    function drawConfetti() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        confettiParticles.forEach((p, index) => {
+            p.tiltAngle += p.tiltAngleIncremental;
+            p.y += (Math.cos(p.d) + 3 + p.r / 2) / 2;
+            p.x += Math.sin(p.tiltAngle);
+            p.tilt = Math.sin(p.tiltAngle - index / 3) * 15;
+
+            ctx.beginPath();
+            ctx.lineWidth = p.r;
+            ctx.strokeStyle = p.color;
+            ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+            ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2);
+            ctx.stroke();
+
+            if (p.y > CONTAINER_HEIGHT) {
+                confettiParticles[index] = p;
+                p.y = -20;
+                p.x = Math.random() * CONTAINER_WIDTH;
+            }
+        });
+    }
+
+    function animateConfetti() {
+        if (!confettiActive) return;
+        drawConfetti();
+        requestAnimationFrame(animateConfetti);
+    }
+</script>
+</body>
+</html>
+   
